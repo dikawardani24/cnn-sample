@@ -3,4 +3,5 @@ __pycache__/
 *.pyc
 .env
 *.pth
+*.pt
 training_report.png

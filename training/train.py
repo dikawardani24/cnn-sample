@@ -1,5 +1,6 @@
+import os
 import torch
-from config import DEVICE
+from training.config import DEVICE
 
 
 def train_one_epoch(model, criterion, optimizer, loader, epoch, total_epochs, batch_losses=None):
@@ -84,7 +85,8 @@ def train_model(model, criterion, optimizer, train_loader, val_loader, epochs):
         # If validation loss improved, save the model weights to disk
         if val_loss < best_val_loss:
             best_val_loss = val_loss
-            torch.save(model.state_dict(), "best_model.pth")
+            models_dir = os.getenv("MODELS_DIR", "models")
+            torch.save(model.state_dict(), os.path.join(models_dir, "best_model.pth"))
             print(f"  >>> Saved best_model.pth (val_loss: {val_loss:.4f})")
 
     return batch_losses, val_losses

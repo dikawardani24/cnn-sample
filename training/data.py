@@ -5,7 +5,7 @@ from torchvision import transforms
 from torch.utils.data import random_split, DataLoader
 from PIL import ImageFile
 
-from config import BATCH_SIZE, IMG_SIZE, TRAIN_SPLIT, VAL_SPLIT, DATASET_SLUG
+from training.config import BATCH_SIZE, IMG_SIZE, TRAIN_SPLIT, VAL_SPLIT, DATASET_SLUG
 
 # Tell PIL to still load images that are truncated (incomplete downloads)
 # without this, some corrupt images in the dataset crash the training

@@ -1,5 +1,5 @@
 import torch
-from config import DEVICE
+from training.config import DEVICE
 
 
 @torch.no_grad()
