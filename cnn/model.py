@@ -2,7 +2,7 @@ import torch.nn as nn
 import torch
 from torchvision.models import mobilenet_v2, MobileNet_V2_Weights
 
-from training.config import DEVICE, LR
+from cnn.config import DEVICE, LR
 
 
 def build_model():

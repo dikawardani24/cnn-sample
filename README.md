@@ -1,25 +1,26 @@
 # Cats vs Dogs — PyTorch Project
 
-Classify cats and dogs in images using YOLOv8 (detection) and MobileNetV2 (classification).
+Classify and detect cats and dogs using CNN (MobileNetV2) and YOLO.
 
 ## Directory Structure
 
 ```
-.
-├── app/             # Gradio UI app for inference
-│   ├── app.py       # Gradio interface
-│   └── detector.py  # YOLOv8 object detection
-├── training/        # Training pipeline
-│   ├── config.py    # Settings (batch size, epochs, dataset, etc.)
-│   ├── data.py      # Dataset download & DataLoader setup
-│   ├── model.py     # MobileNetV2 binary classifier
+├── cnn/             # CNN binary classifier (training & evaluation)
+│   ├── config.py    # Hyperparameters & settings
+│   ├── data.py      # Dataset download & DataLoaders
+│   ├── model.py     # MobileNetV2 classifier builder
 │   ├── train.py     # Training & validation loop
 │   ├── evaluate.py  # Test set evaluation
-│   └── main.py      # Entry point — runs full pipeline
+│   └── main.py      # Entry point — run full training pipeline
+├── yolo/            # YOLO object detection
+│   └── detector.py  # YOLO inference (cat/dog detection)
+├── app/             # Gradio UI app
+│   └── app.py       # UI with tabs for CNN classifier & YOLO detector
 ├── models/          # Model weight files
-│   ├── best_model.pth   # Trained MobileNetV2 classifier
-│   └── yolov8m.pt       # YOLOv8 object detector
-├── .env             # Environment variables (MODELS_DIR, KAGGLE_TOKEN)
+│   ├── best_model.pth   # Trained MobileNetV2
+│   ├── yolo11x.pt       # YOLO11x (auto-downloaded)
+│   └── ...
+├── .env             # Environment variables
 └── requirements.txt
 ```
 
@@ -28,50 +29,34 @@ Classify cats and dogs in images using YOLOv8 (detection) and MobileNetV2 (class
 ```bash
 source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env  # edit if needed
+cp .env.example .env
 ```
 
-## App — Object Detection
-
-Run the Gradio UI to detect cats and dogs in any image:
+## App (CNN + YOLO in one UI)
 
 ```bash
 python -m app.app
 ```
 
-Upload an image and the app draws bounding boxes around each cat and dog with confidence scores.
+Two tabs:
+- **CNN Classifier** — classifies the whole image as Cat or Dog
+- **YOLO Detector** — detects multiple cats/dogs with bounding boxes
 
-Uses **YOLOv8m** (COCO-pretrained). The model auto-downloads on first run to the directory in `MODELS_DIR` (default: `models/`).
-
-## Training — Binary Classifier
-
-Train a MobileNetV2 classifier on the Kaggle Cats vs Dogs dataset:
+## CNN — Train a Binary Classifier
 
 ```bash
-python -m training.main
+python -m cnn.main
 ```
 
-The pipeline:
-1. Downloads the dataset from Kaggle (requires `KAGGLE_TOKEN` in `.env`)
-2. Splits into 80% train / 10% val / 10% test
-3. Builds a MobileNetV2 model with a frozen backbone and new binary classifier head
-4. Trains for 5 epochs, saving the best model to `models/best_model.pth`
-5. Evaluates on the test set and saves a loss plot
+Requires `KAGGLE_TOKEN` in `.env`. Trains MobileNetV2 on Kaggle Cats vs Dogs dataset and saves to `models/best_model.pth`.
 
 ## Configuration
 
-Set these in `.env`:
+Set in `.env`:
 
 | Variable | Default | Description |
 |---|---|---|
-| `KAGGLE_TOKEN` | — | Kaggle API token for dataset download |
-| `MODELS_DIR` | `models` | Directory for model weight files |
-
-Training hyperparameters are in `training/config.py`:
-
-| Variable | Default | Description |
-|---|---|---|
-| `BATCH_SIZE` | 32 | Images per training batch |
-| `EPOCHS` | 5 | Full passes over the dataset |
-| `LR` | 1e-3 | Learning rate |
-| `IMG_SIZE` | 224 | Image resize (MobileNetV2 input) |
+| `KAGGLE_TOKEN` | — | Kaggle API token |
+| `MODELS_DIR` | `models` | Directory for model weights |
+| `MODEL_NAME` | `yolo11x.pt` | YOLO model filename |
+| `CONF_THRESHOLD` | `0.05` | YOLO confidence threshold |

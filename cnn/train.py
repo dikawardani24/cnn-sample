@@ -1,6 +1,6 @@
 import os
 import torch
-from training.config import DEVICE
+from cnn.config import DEVICE
 
 
 def train_one_epoch(model, criterion, optimizer, loader, epoch, total_epochs, batch_losses=None):

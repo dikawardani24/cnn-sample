@@ -1,5 +1,5 @@
 import torch
-from training.config import DEVICE
+from cnn.config import DEVICE
 
 
 @torch.no_grad()
