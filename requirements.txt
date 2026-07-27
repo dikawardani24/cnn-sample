@@ -3,3 +3,5 @@ torchvision
 kagglehub
 pillow
 python-dotenv
+matplotlib
+gradio
