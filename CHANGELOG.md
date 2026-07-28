@@ -4,7 +4,7 @@
 
 ### Added
 - **3-class classifier** (Cat, Dog, Other) replacing the binary (cat/dog) model
-- **Other dataset**: automatically downloads CIFAR-100 and filters to ~40k non-animal images (cars, furniture, buildings, etc.)
+- **Other dataset**: automatically downloads Caltech 256 and filters out animal categories, keeping ~23k non-animal images (tools, vehicles, furniture, buildings, etc.)
 - **Advanced data augmentation**: RandomResizedCrop, ColorJitter, RandomRotation, GaussianBlur, RandomAffine, Normalize
 - **Staged fine-tuning**: Phase 1 (frozen backbone, train head) → Phase 2 (unfreeze top layers, low LR fine-tune)
 - **Temperature scaling** (`cnn/calibrate.py`): post-hoc calibration using L-BFGS optimization
