@@ -5,7 +5,7 @@ from torchvision import transforms
 from torch.utils.data import random_split, DataLoader
 from PIL import ImageFile
 
-from cnn.config import BATCH_SIZE, IMG_SIZE, TRAIN_SPLIT, VAL_SPLIT, DATASET_SLUG
+from cnn.config import BATCH_SIZE, IMG_SIZE, TRAIN_SPLIT, VAL_SPLIT, DATASET_SLUG, DATASET_OUT_DIR
 
 # Tell PIL to still load images that are truncated (incomplete downloads)
 # without this, some corrupt images in the dataset crash the training
@@ -42,7 +42,7 @@ def get_transform():
 def download_dataset():
     # Download the Cats vs Dogs dataset from Kaggle Hub
     # Returns the local path where files were saved
-    path = kagglehub.dataset_download(DATASET_SLUG)
+    path = kagglehub.dataset_download(DATASET_SLUG, output_dir=DATASET_OUT_DIR)
     print("Dataset downloaded to:", path)
     # Print the first 30 files/folders so you can verify the structure
     result = subprocess.run(["find", path], capture_output=True, text=True)
