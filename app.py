@@ -1,46 +1,52 @@
-import gradio as gr
-from PIL import Image
+import os
 import torch
 import torch.nn as nn
+import gradio as gr
+from PIL import Image
 from torchvision.models import mobilenet_v2, MobileNet_V2_Weights
-from torchvision import transforms
 
+from cnn.config import CLASS_NAMES, DEVICE, NUM_CLASSES
+from cnn.inference import Classifier
 from yolo.detector import detect
-from cnn.config import DEVICE, IMG_SIZE
 
-classifier = mobilenet_v2(weights=MobileNet_V2_Weights.DEFAULT)
-for p in classifier.features.parameters():
+MODELS_DIR = os.getenv("MODELS_DIR", "models")
+MODEL_PATH = os.path.join(MODELS_DIR, "best_model.pth")
+TEMP_PATH = os.path.join(MODELS_DIR, "temperature.txt")
+THRESH_PATH = os.path.join(MODELS_DIR, "threshold.txt")
+
+model = mobilenet_v2(weights=MobileNet_V2_Weights.DEFAULT)
+for p in model.features.parameters():
     p.requires_grad = False
-classifier.classifier = nn.Sequential(
-    nn.Dropout(0.2),
-    nn.Linear(classifier.last_channel, 1),
+model.classifier = nn.Sequential(
+    nn.Dropout(0.3),
+    nn.Linear(model.last_channel, 512),
+    nn.ReLU(inplace=True),
+    nn.BatchNorm1d(512),
+    nn.Dropout(0.3),
+    nn.Linear(512, NUM_CLASSES),
 )
-classifier.load_state_dict(torch.load("models/best_model.pth", map_location=DEVICE))
-classifier = classifier.to(DEVICE)
-classifier.eval()
+model.load_state_dict(torch.load(MODEL_PATH, map_location=DEVICE))
+model = model.to(DEVICE)
+model.eval()
 
-transform = transforms.Compose([
-    transforms.Resize((IMG_SIZE, IMG_SIZE)),
-    transforms.Lambda(lambda x: x.convert("RGB")),
-    transforms.ToTensor(),
-])
+temperature = 1.0
+if os.path.isfile(TEMP_PATH):
+    with open(TEMP_PATH) as f:
+        temperature = float(f.read().strip())
 
+unknown_threshold = 0.6
+if os.path.isfile(THRESH_PATH):
+    with open(THRESH_PATH) as f:
+        unknown_threshold = float(f.read().strip())
 
-CONFIDENCE_THRESHOLD = 0.85
+clf = Classifier(model, temperature=temperature, unknown_threshold=unknown_threshold)
 
 
 def classify(image):
-    img = transform(image).unsqueeze(0).to(DEVICE)
-    with torch.no_grad():
-        logit = classifier(img)
-        prob = torch.sigmoid(logit).item()
-    confidence = max(prob, 1 - prob)
-    print(f'prob: {prob}, confidence: {confidence}')
-    if confidence < CONFIDENCE_THRESHOLD:
-        return "Neither cat nor dog"
-    if prob > 0.5:
-        return f"Dog ({prob*100:.1f}%)"
-    return f"Cat ({(1-prob)*100:.1f}%)"
+    label, conf, probs = clf.predict(image)
+    if label == "Unknown":
+        return f"Unknown (best guess: {CLASS_NAMES[probs.index(max(probs))]}, but only {conf*100:.1f}% confident)"
+    return f"{label} ({conf*100:.1f}%)"
 
 
 def detect_ui(image):
@@ -56,7 +62,7 @@ with gr.Blocks(title="Cat & Dog — CNN + YOLO") as iface:
     gr.Markdown("# Cat & Dog Classifier / Detector")
 
     with gr.Tab("CNN Classifier"):
-        gr.Markdown("Classifies the whole image as **Cat** or **Dog** using MobileNetV2.")
+        gr.Markdown("Classifies the whole image as **Cat**, **Dog**, or **Unknown** using MobileNetV2.")
         cnn_input = gr.Image(type="pil")
         cnn_output = gr.Textbox(label="Result")
         cnn_btn = gr.Button("Classify")
