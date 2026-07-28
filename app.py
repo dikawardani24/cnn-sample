@@ -21,8 +21,12 @@ classifier.eval()
 
 transform = transforms.Compose([
     transforms.Resize((IMG_SIZE, IMG_SIZE)),
+    transforms.Lambda(lambda x: x.convert("RGB")),
     transforms.ToTensor(),
 ])
+
+
+CONFIDENCE_THRESHOLD = 0.85
 
 
 def classify(image):
@@ -30,6 +34,10 @@ def classify(image):
     with torch.no_grad():
         logit = classifier(img)
         prob = torch.sigmoid(logit).item()
+    confidence = max(prob, 1 - prob)
+    print(f'prob: {prob}, confidence: {confidence}')
+    if confidence < CONFIDENCE_THRESHOLD:
+        return "Neither cat nor dog"
     if prob > 0.5:
         return f"Dog ({prob*100:.1f}%)"
     return f"Cat ({(1-prob)*100:.1f}%)"

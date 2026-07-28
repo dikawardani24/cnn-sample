@@ -22,7 +22,7 @@ IMG_SIZE = 224
 
 # Kaggle dataset identifier for the Cats vs Dogs dataset
 DATASET_SLUG = "shaunthesheep/microsoft-catsvsdogs-dataset"
-DATASET_OUT_DIR = "../datasets"
+DATASET_OUT_DIR = "/Users/intikom/Documents/private/cnn-sample/datasets"
 
 # How to split the data:
 # 80% for training, 10% for validation (tune hyperparams), 10% for test (final score)
