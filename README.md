@@ -56,7 +56,7 @@ Requires `KAGGLE_TOKEN` in `.env`.
 
 ### What happens during training
 
-1. **Dataset**: Downloads the Kaggle Cats vs Dogs dataset (~25k images) + automatically downloads CIFAR-100 and filters to ~40k non-animal images (cars, furniture, buildings, etc.) for the "Other" class.
+1. **Dataset**: Downloads the Kaggle Cats vs Dogs dataset (~25k images) + automatically downloads Caltech 256 (~1.18GB) and filters out animal categories, keeping ~23k non-animal images (tools, vehicles, furniture, buildings, etc.) for the "Other" class.
 2. **Model**: MobileNetV2 with a 3-output classifier head (Cat=0, Dog=1, Other=2).
 3. **Phase 1** (10 epochs): Only the classifier head trains (backbone frozen), LR=1e-3.
 4. **Phase 2** (15 epochs): Top backbone layers (14–18) unfrozen for fine-tuning, LR=1e-5.
@@ -113,7 +113,7 @@ Set in `cnn/config.py` or override via `.env`:
 | `LR_PHASE1` | `1e-3` | Learning rate for phase 1 |
 | `LR_PHASE2` | `1e-5` | Learning rate for phase 2 |
 | `WEIGHT_DECAY` | `1e-4` | AdamW weight decay |
-| `OTHER_SOURCE` | `cifar100` | "Other" dataset source (`cifar100`, `svhn`, or a directory path) |
+| `OTHER_SOURCE` | `caltech256` | "Other" dataset source (`caltech256`, `svhn`, or a directory path) |
 | `CONF_THRESHOLD` | `0.05` | YOLO confidence threshold |
 
 ## Evaluation Metrics
