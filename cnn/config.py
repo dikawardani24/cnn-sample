@@ -20,7 +20,7 @@ DATASET_OUT_DIR = "/Users/intikom/Documents/private/cnn-sample/datasets"
 TRAIN_SPLIT = 0.8
 VAL_SPLIT = 0.1
 
-OTHER_SOURCE = "cifar100"
+OTHER_SOURCE = "caltech256"
 OTHER_DATA_DIR = "/Users/intikom/Documents/private/cnn-sample/datasets/other"
 
 KAGGLE_TOKEN = os.environ.get("KAGGLE_TOKEN", "")

@@ -1,13 +1,13 @@
 import os
-import subprocess
-from pathlib import Path
+import tarfile
+import urllib.request
 
 import kagglehub
 import torch
 from PIL import ImageFile
 from torch.utils.data import ConcatDataset, DataLoader, Dataset, random_split
 from torchvision import transforms
-from torchvision.datasets import CIFAR100, ImageFolder
+from torchvision.datasets import ImageFolder
 
 from cnn.config import (
     BATCH_SIZE,
@@ -16,55 +16,39 @@ from cnn.config import (
     IMG_SIZE,
     OTHER_DATA_DIR,
     OTHER_SOURCE,
+    TRAIN_SPLIT,
     VAL_SPLIT,
 )
 
 ImageFile.LOAD_TRUNCATED_IMAGES = True
 
-CIFAR100_COARSE_LABELS = [
-    "aquatic mammals", "fish", "flowers", "food containers", "fruit and vegetables",
-    "household electrical devices", "household furniture", "insects", "large carnivores",
-    "large man-made outdoor things", "large natural outdoor scenes", "large omnivores and herbivores",
-    "medium-sized mammals", "non-insect invertebrates", "people", "reptiles",
-    "small mammals", "trees", "vehicles 1", "vehicles 2",
-]
-CIFAR100_FINE_LABELS = [
-    "beaver", "dolphin", "otter", "seal", "whale",
-    "aquarium fish", "flatfish", "ray", "shark", "trout",
-    "orchids", "poppies", "roses", "sunflowers", "tulips",
-    "bottles", "bowls", "cans", "cups", "plates",
-    "apples", "mushrooms", "oranges", "pears", "sweet peppers",
-    "clock", "computer keyboard", "lamp", "telephone", "television",
-    "bed", "chair", "couch", "table", "wardrobe",
-    "bee", "beetle", "butterfly", "caterpillar", "cockroach",
-    "bear", "leopard", "lion", "tiger", "wolf",
-    "bridge", "castle", "house", "road", "skyscraper",
-    "cloud", "forest", "mountain", "plain", "sea",
-    "camel", "cattle", "chimpanzee", "elephant", "kangaroo",
-    "fox", "porcupine", "possum", "raccoon", "skunk",
-    "crab", "lobster", "snail", "spider", "worm",
-    "baby", "boy", "girl", "man", "woman",
-    "crocodile", "dinosaur", "lizard", "snake", "turtle",
-    "hamster", "mouse", "rabbit", "shrew", "squirrel",
-    "maple", "oak", "palm", "pine", "willow",
-    "bicycle", "bus", "motorcycle", "pickup truck", "train",
-    "lawn-mower", "rocket", "streetcar", "tractor", "tank",
-]
+CALTECH256_URL = (
+    "https://data.caltech.edu/records/nyy15-4j048/files/256_ObjectCategories.tar"
+)
+CALTECH256_SUBDIR = "256_ObjectCategories"
 
-NON_ANIMAL_FINE_INDICES = sorted([
-    i for i, name in enumerate(CIFAR100_FINE_LABELS)
-    if name in {
-        "bottles", "bowls", "cans", "cups", "plates",
-        "clock", "computer keyboard", "lamp", "telephone", "television",
-        "bed", "chair", "couch", "table", "wardrobe",
-        "bridge", "castle", "house", "road", "skyscraper",
-        "cloud", "forest", "mountain", "plain", "sea",
-        "maple", "oak", "palm", "pine", "willow",
-        "bicycle", "bus", "motorcycle", "pickup truck", "train",
-        "lawn-mower", "rocket", "streetcar", "tractor", "tank",
-        "apples", "mushrooms", "oranges", "pears", "sweet peppers",
-    }
-])
+ANIMAL_KEYWORDS = {
+    "bear", "beaver", "bull", "camel", "cat", "cattle", "chimpanzee", "cockroach",
+    "crocodile", "deer", "dog", "dolphin", "duck", "elephant", "elk", "fish",
+    "flamingo", "frog", "giraffe", "goat", "gorilla", "hedgehog", "horse",
+    "hummingbird", "ibis", "kangaroo", "koala", "leopard", "lion", "lizard",
+    "llama", "lobster", "lynx", "monkey", "moth", "newt", "ostrich", "owl",
+    "panda", "parrot", "penguin", "pig", "pigeon", "platypus", "porcupine",
+    "possum", "rabbit", "raccoon", "raven", "rhino", "rooster", "scorpion",
+    "seal", "shark", "sheep", "shrimp", "skunk", "snail", "snake", "spider",
+    "squirrel", "swan", "tiger", "toad", "tortoise", "turtle", "walrus",
+    "whale", "wolf", "worm", "zebra", "buffalo", "bison", "butterfly",
+    "dragonfly", "grasshopper", "ladybug", "crab", "crayfish", "starfish",
+    "stingray", "bat", "swordfish", "clown-fish", "goldfish", "jellyfish",
+    "octopus", "seahorse", "squid", "clam", "oyster", "caterpillar",
+    "centipede", "beetle", "ant", "bee", "fly", "mosquito", "cockatoo",
+    "crow", "eagle", "falcon", "goose", "hawk", "heron", "parakeet",
+    "pelican", "roadrunner", "seagull", "sparrow", "swallow", "turkey",
+    "vulture", "woodpecker", "chimp", "dinosaur", "t-rex", "sauropod",
+    "stegosaurus", "triceratops", "velociraptor", "pterodactyl",
+    "people", "person", "face", "head", "woman", "man", "baby", "cowboy",
+    "skull", "skeleton", "foot", "hand", "cartman", "minotaur", "unicorn",
+}
 
 
 class LabelRemapDataset(Dataset):
@@ -113,40 +97,86 @@ class SafeImageFolder(ImageFolder):
                 index = (index + 1) % len(self.samples)
 
 
+class NonAnimalImageFolder(Dataset):
+    def __init__(self, root, transform=None):
+        self.transform = transform
+        self.samples = []
+        self._load_samples(root)
+
+    def _load_samples(self, root):
+        categories = sorted(os.listdir(root))
+        for cat in categories:
+            cat_path = os.path.join(root, cat)
+            if not os.path.isdir(cat_path):
+                continue
+            cat_name = cat.split(".", 1)[-1].lower() if "." in cat else cat.lower()
+            if any(kw in cat_name for kw in ANIMAL_KEYWORDS):
+                continue
+            for fname in sorted(os.listdir(cat_path)):
+                if fname.lower().endswith((".jpg", ".jpeg", ".png", ".gif", ".bmp")):
+                    self.samples.append(os.path.join(cat_path, fname))
+        print(f"Non-animal images from Caltech256: {len(self.samples)}")
+
+    def __len__(self):
+        return len(self.samples)
+
+    def __getitem__(self, index):
+        path = self.samples[index]
+        img = ImageFile.Image.open(path).convert("RGB")
+        if self.transform:
+            img = self.transform(img)
+        return img, 2
+
+
 def download_cats_dogs():
     path = kagglehub.dataset_download(CATS_DOGS_SLUG, output_dir=DATASET_OUT_DIR)
     print("Cats & Dogs dataset downloaded to:", path)
     return path
 
 
-def download_other_cifar100():
-    cifar = CIFAR100(root=OTHER_DATA_DIR, train=True, download=True)
-    animal_fine = {
-        "beaver", "dolphin", "otter", "seal", "whale",
-        "aquarium fish", "flatfish", "ray", "shark", "trout",
-        "orchids", "poppies", "roses", "sunflowers", "tulips",
-        "bee", "beetle", "butterfly", "caterpillar", "cockroach",
-        "bear", "leopard", "lion", "tiger", "wolf",
-        "camel", "cattle", "chimpanzee", "elephant", "kangaroo",
-        "fox", "porcupine", "possum", "raccoon", "skunk",
-        "crab", "lobster", "snail", "spider", "worm",
-        "baby", "boy", "girl", "man", "woman",
-        "crocodile", "dinosaur", "lizard", "snake", "turtle",
-        "hamster", "mouse", "rabbit", "shrew", "squirrel",
-    }
-    other_indices = [
-        i for i, (_, label) in enumerate(cifar)
-        if cifar.classes[label] not in animal_fine
-    ]
-    print(f"CIFAR-100: {len(other_indices)} non-animal images out of {len(cifar)}")
-    return torch.utils.data.Subset(cifar, other_indices)
+def download_caltech256():
+    tar_path = os.path.join(OTHER_DATA_DIR, "256_ObjectCategories.tar")
+    extract_dir = os.path.join(OTHER_DATA_DIR, "caltech256")
+    categories_dir = os.path.join(extract_dir, CALTECH256_SUBDIR)
+
+    if os.path.isdir(categories_dir):
+        print(f"Caltech256 already extracted at: {categories_dir}")
+        return categories_dir
+
+    os.makedirs(OTHER_DATA_DIR, exist_ok=True)
+
+    if not os.path.isfile(tar_path):
+        print(f"Downloading Caltech256 from {CALTECH256_URL} ...")
+        req = urllib.request.Request(
+            CALTECH256_URL,
+            headers={"User-Agent": "Mozilla/5.0 (compatible; PyTorch)"},
+        )
+        with urllib.request.urlopen(req) as resp:
+            total = int(resp.headers.get("Content-Length", 0))
+            downloaded = 0
+            with open(tar_path, "wb") as f:
+                while True:
+                    chunk = resp.read(8192)
+                    if not chunk:
+                        break
+                    f.write(chunk)
+                    downloaded += len(chunk)
+                    if total > 0:
+                        pct = downloaded * 100 // total
+                        print(f"\r  Downloading: {pct}% ({downloaded//1024**2}MB/{total//1024**2}MB)", end="")
+        print()
+
+    print("Extracting tar file (this may take a while)...")
+    with tarfile.open(tar_path, "r") as tar:
+        tar.extractall(path=extract_dir)
+    print(f"Caltech256 extracted to: {extract_dir}")
+    return categories_dir
 
 
 def get_other_dataset(transform):
-    if OTHER_SOURCE == "cifar100":
-        subset = download_other_cifar100()
-        subset.dataset.transform = transform
-        return LabelRemapDataset(subset, old_to_new=lambda y: 2)
+    if OTHER_SOURCE == "caltech256":
+        cat_dir = download_caltech256()
+        return NonAnimalImageFolder(cat_dir, transform=transform)
     elif OTHER_SOURCE == "svhn":
         from torchvision.datasets import SVHN
         dataset = SVHN(root=OTHER_DATA_DIR, split="train", download=True, transform=transform)
@@ -157,7 +187,7 @@ def get_other_dataset(transform):
             return LabelRemapDataset(dataset, old_to_new=lambda y: 2)
         raise FileNotFoundError(
             f"OTHER_DATA_DIR={OTHER_DATA_DIR} not found. "
-            "Set OTHER_SOURCE='cifar100' or 'svhn' for automatic download."
+            "Set OTHER_SOURCE='caltech256' or 'svhn' for automatic download."
         )
 
 
@@ -178,8 +208,7 @@ def get_dataloaders():
 
     def _wrap_cd(subset, transform_fn):
         new_ds = SafeImageFolder(root=f"{cats_dogs_path}/PetImages", transform=transform_fn)
-        indices = subset.indices
-        return torch.utils.data.Subset(new_ds, indices)
+        return torch.utils.data.Subset(new_ds, subset.indices)
 
     cd_train = _wrap_cd(cd_train_raw, train_transform)
     cd_val = _wrap_cd(cd_val_raw, val_transform)
