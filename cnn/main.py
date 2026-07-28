@@ -1,9 +1,9 @@
 import matplotlib.pyplot as plt
-from data import get_dataloaders
-from model import build_model
-from train import train_model
-from evaluate import evaluate
-from config import EPOCHS, KAGGLE_TOKEN
+from cnn.data import get_dataloaders
+from cnn.model import build_model
+from cnn.train import train_model
+from cnn.evaluate import evaluate
+from cnn.config import EPOCHS, KAGGLE_TOKEN
 
 
 def plot_losses(batch_losses, val_losses):
