@@ -70,7 +70,7 @@ def get_train_transform():
         transforms.RandomHorizontalFlip(p=0.5),
         transforms.RandomRotation(degrees=15),
         transforms.ColorJitter(brightness=0.2, contrast=0.2, saturation=0.2, hue=0.1),
-        transforms.RandomApply([transforms.GaussianBlur(kernel_size=3)], p=0.2),
+        transforms.RandomApply([transforms.GaussianBlur(kernel_size=5)], p=0.5),
         transforms.RandomAffine(degrees=0, translate=(0.1, 0.1)),
         transforms.Lambda(lambda x: x.convert("RGB")),
         transforms.ToTensor(),
